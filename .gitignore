@@ -1,0 +1,12 @@
+# Dependencias y compilados
+node_modules/
+decky-plugin/dist/
+decky-plugin/out/
+*.zip
+__pycache__/
+*.pyc
+
+# Credenciales y datos locales: nunca deben subirse
+*secret*.json
+*token*.json
+config.json

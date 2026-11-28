@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Saves to Deck</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --bg2: #111826;
+    --card: #151d2c;
+    --card2: #1a2436;
+    --line: #243049;
+    --text: #e8edf6;
+    --muted: #8d9ab3;
+    --accent: #1a9fff;
+    --accent2: #7c5cff;
+    --ok: #3ddc97;
+    --warn: #ffb547;
+    --err: #ff5c7a;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(26,159,255,.16), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(124,92,255,.14), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 28px 48px; }
+
+  /* Cabecera */
+  header { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; flex-wrap: wrap; }
+  .logo {
+    width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    box-shadow: 0 8px 30px rgba(26,159,255,.35);
+  }
+  .logo svg { width: 30px; height: 30px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -.3px; }
+  .sub { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+  .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); font-size: 13px; white-space: nowrap;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); box-shadow: 0 0 0 0 rgba(61,220,151,.6); animation: pulse 2s infinite; }
+  .dot.idle { background: var(--warn); }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,151,.55); } 70% { box-shadow: 0 0 0 9px rgba(61,220,151,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,151,0); } }
+  .iconbtn {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px;
+    display: inline-flex; align-items: center; gap: 8px; font-size: 13px; transition: .15s;
+  }
+  .iconbtn:hover { border-color: var(--accent); background: var(--card2); }
+  .iconbtn.danger:hover { border-color: var(--err); color: var(--err); }
+  .iconbtn svg { width: 16px; height: 16px; }
+
+  /* Tarjeta de conexion */
+  .hero {
+    position: relative; overflow: hidden; border-radius: 22px; padding: 26px 28px; margin-bottom: 26px;
+    background: linear-gradient(135deg, rgba(26,159,255,.14), rgba(124,92,255,.12)), var(--card);
+    border: 1px solid var(--line);
+  }
+  .hero h2 { margin: 0 0 4px; font-size: 18px; }
+  .hero p { margin: 0 0 20px; color: var(--muted); font-size: 13.5px; }
+  .fields { display: grid; grid-template-columns: 1.3fr .6fr 1.6fr; gap: 14px; }
+  .field { background: rgba(11,15,23,.55); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .field label { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 8px; }
+  .big { font-family: "Cascadia Mono", Consolas, monospace; font-size: 26px; font-weight: 600; letter-spacing: .5px; }
+  .ips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .code { display: flex; align-items: center; gap: 12px; }
+  .code .chars { display: flex; gap: 6px; }
+  .code .chars span {
+    width: 38px; height: 46px; display: grid; place-items: center; border-radius: 10px;
+    background: var(--card2); border: 1px solid var(--line);
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 24px; font-weight: 700;
+  }
+  .code .actions { display: flex; flex-direction: column; gap: 6px; margin-left: auto; }
+  .copyable { cursor: pointer; border-radius: 8px; padding: 0 4px; margin: 0 -4px; transition: .15s; }
+  .copyable:hover { background: rgba(26,159,255,.15); }
+
+  /* Rejilla principal */
+  .grid { display: grid; grid-template-columns: 1fr 380px; gap: 22px; align-items: start; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 20px; }
+  .panel.sticky { position: sticky; top: 20px; }
+  .panel-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .panel-head h3 { margin: 0; font-size: 16px; }
+  .count { color: var(--muted); font-size: 13px; }
+  .search {
+    margin-left: auto; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; color: var(--text); width: 220px; outline: none; font: inherit; font-size: 13px;
+  }
+  .search:focus { border-color: var(--accent); }
+
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .game {
+    background: var(--card2); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+    display: flex; flex-direction: column; transition: transform .15s, border-color .15s;
+  }
+  .game:hover { transform: translateY(-2px); border-color: #34446a; }
+  .cover { aspect-ratio: 460/215; background: linear-gradient(135deg, #1d2840, #26203f); position: relative; }
+  .cover img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover .ph { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; font-size: 30px; font-weight: 700; color: #3b4a6b; }
+  .badges { position: absolute; z-index: 2; top: 8px; left: 8px; display: flex; gap: 6px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(11,15,23,.8); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(4px); }
+  .badge.cloud { color: #8fd0ff; }
+  .badge.none { color: var(--warn); }
+  .gbody { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .gname { font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+  .stats { display: flex; gap: 14px; color: var(--muted); font-size: 12.5px; flex-wrap: wrap; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .gfoot { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .btn {
+    flex: 1; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+    font-size: 12.5px; transition: .15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn svg { width: 14px; height: 14px; }
+  .backups { display: none; border-top: 1px solid var(--line); padding: 10px 14px 12px; gap: 6px; flex-direction: column; }
+  .game.open .backups { display: flex; }
+  .brow { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .brow .btn { flex: 0 0 auto; padding: 5px 10px; }
+  .brow .btn:hover { border-color: var(--warn); color: var(--warn); }
+  .skeleton { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #1f2a40, #2a3754, #1f2a40); background-size: 200% 100%; animation: sk 1.2s infinite; }
+  @keyframes sk { to { background-position: -200% 0; } }
+
+  /* Actividad */
+  .feed { display: flex; flex-direction: column; gap: 4px; max-height: 640px; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+  .ev { display: flex; gap: 12px; padding: 10px; border-radius: 12px; transition: background .3s; }
+  .ev.new { background: rgba(26,159,255,.10); }
+  .ev .ic { flex: 0 0 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; }
+  .ev .ic.send { background: rgba(26,159,255,.16); color: var(--accent); }
+  .ev .ic.recv { background: rgba(124,92,255,.18); color: #a995ff; }
+  .ev .ic.deck { background: rgba(61,220,151,.13); color: var(--ok); }
+  .ev .ic.undo { background: rgba(255,181,71,.15); color: var(--warn); }
+  .ev .ic.warn { background: rgba(255,181,71,.15); color: var(--warn); }
+  .ev .ic.error { background: rgba(255,92,122,.15); color: var(--err); }
+  .ev .ic.info { background: rgba(141,154,179,.14); color: var(--muted); }
+  .ev .ic.ok { background: rgba(61,220,151,.15); color: var(--ok); }
+  .ev .msg { font-size: 13px; line-height: 1.4; }
+  .ev .time { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 30px 10px; }
+
+  footer { margin-top: 26px; color: var(--muted); font-size: 12.5px; display: flex; gap: 18px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(30px); opacity: 0;
+    background: var(--card2); border: 1px solid var(--line); padding: 12px 18px; border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.4); transition: .25s; font-size: 13.5px; pointer-events: none; z-index: 10;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .stopped { position: fixed; inset: 0; background: rgba(11,15,23,.92); display: none; place-items: center; z-index: 20; text-align: center; }
+  .stopped.show { display: grid; }
+
+  /* Juegos ocultos */
+  .game.is-hidden { opacity: .45; }
+  .game.is-hidden:hover { opacity: .8; }
+  .badge.hid { color: var(--muted); }
+  .badge.custom { color: #c9b8ff; }
+  .chip {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+    font-size: 12.5px; color: var(--muted); white-space: nowrap;
+  }
+  .chip.on { color: var(--text); border-color: var(--accent); background: rgba(26,159,255,.12); }
+  .hint { color: var(--muted); font-size: 12px; margin: -6px 0 14px; }
+  .btn.add { border-style: dashed; color: #b9c6e0; }
+  .btn.add:hover { border-color: var(--accent2); color: #fff; }
+
+  /* Menu contextual */
+  .ctx {
+    position: fixed; z-index: 30; min-width: 230px; padding: 6px; border-radius: 12px; display: none;
+    background: #1b2538; border: 1px solid #2e3b58; box-shadow: 0 14px 40px rgba(0,0,0,.5);
+  }
+  .ctx.show { display: block; }
+  .ctx .title { font-size: 11.5px; color: var(--muted); padding: 6px 10px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+  .ctx button {
+    width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 10px;
+    font-size: 13px; display: flex; gap: 10px; align-items: center;
+  }
+  .ctx button:hover:not(:disabled) { background: rgba(26,159,255,.16); }
+  .ctx button:disabled { opacity: .4; cursor: default; }
+  .ctx button .k { width: 18px; text-align: center; color: var(--muted); }
+  .ctx hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+
+  /* Dialogo */
+  .modal-bg { position: fixed; inset: 0; z-index: 40; background: rgba(5,8,14,.7); backdrop-filter: blur(3px); display: none; place-items: center; }
+  .modal-bg.show { display: grid; }
+  .modal {
+    width: min(640px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--line);
+    border-radius: 20px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  .modal h3 { margin: 0 0 6px; font-size: 18px; }
+  .modal p { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+  .row { display: flex; gap: 8px; }
+  .input {
+    flex: 1; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    color: var(--text); font: inherit; font-size: 13.5px; outline: none; min-width: 0;
+  }
+  .input:focus { border-color: var(--accent); }
+  .primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; font-size: 13.5px; }
+  .primary:disabled { opacity: .5; }
+  .err { color: var(--err); font-size: 13px; min-height: 18px; margin: 10px 0 4px; }
+  .loclist { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .loclist h4 { margin: 6px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); font-weight: 600; }
+  .loc {
+    display: flex; align-items: center; gap: 10px; background: var(--bg2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 10px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; word-break: break-all;
+  }
+  .loc span { flex: 1; }
+  .loc button { background: none; border: 0; color: var(--muted); font-size: 15px; padding: 2px 6px; border-radius: 6px; }
+  .loc button:hover { color: var(--err); background: rgba(255,92,122,.12); }
+  .tokens { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .tokens code { background: var(--bg2); padding: 1px 6px; border-radius: 5px; }
+  .modal-foot { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+  /* Añadir / editar juego */
+  .addbtn {
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; border-radius: 10px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  .badge.added { color: #9be7c4; }
+  .badge.sc { color: #ffd38a; }
+  .results { margin-top: 12px; max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .result {
+    display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; background: var(--bg2);
+    border: 1px solid var(--line); text-align: left; width: 100%; transition: .15s;
+  }
+  .result:hover:not(:disabled) { border-color: var(--accent); }
+  .result:disabled { opacity: .5; cursor: default; }
+  .result img { width: 92px; height: 43px; object-fit: cover; border-radius: 6px; background: #1d2840; flex: 0 0 auto; }
+  .result .rn { flex: 1; font-size: 13.5px; }
+  .result .rm { font-size: 11.5px; color: var(--muted); }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .tag.ok { color: var(--ok); border-color: rgba(61,220,151,.4); }
+  .edit-grid { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
+  .edit-preview { aspect-ratio: 460/215; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #1d2840, #26203f); border: 1px solid var(--line); display: grid; place-items: center; color: #3b4a6b; font-size: 34px; font-weight: 700; }
+  .edit-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .lbl { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); margin: 0 0 6px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+  .linkbtn { background: none; border: 0; color: var(--muted); font-size: 12.5px; text-decoration: underline; padding: 0; }
+  .linkbtn:hover { color: var(--text); }
+  .modal-foot { gap: 8px; }
+
+  @media (max-width: 1000px) {
+    .grid { grid-template-columns: 1fr; }
+    .fields { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="4" width="9" height="7" rx="1.5"/><path d="M4.5 14h4"/>
+        <rect x="13" y="13" width="9" height="6" rx="3"/><circle cx="15.8" cy="16" r=".6" fill="#fff"/><circle cx="19.2" cy="16" r=".6" fill="#fff"/>
+        <path d="M14 5.5h5l-1.5-1.5M19 8.5h-5l1.5 1.5"/>
+      </svg>
+    </div>
+    <div>
+      <h1>PC Saves to Deck</h1>
+      <div class="sub">Sincroniza los guardados de Steam entre este PC y tu Steam Deck · ubicaciones de PCGamingWiki</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill"><span class="dot on"></span><span id="srvText">Servidor activo</span></span>
+    <span class="pill"><span class="dot" id="deckDot"></span><span id="deckText">Deck sin conectar</span></span>
+    <button class="iconbtn" id="btnRefreshDb" title="Descargar de nuevo las ubicaciones de PCGamingWiki">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
+      Actualizar base
+    </button>
+    <button class="iconbtn danger" id="btnStop" title="Detener el servidor">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+      Detener
+    </button>
+  </header>
+
+  <section class="hero">
+    <h2>Conecta tu Steam Deck</h2>
+    <p>En la Deck abre el menú <b>···</b> → Decky → <b>PC Saves to Deck</b>, escribe estos datos y pulsa <b>Guardar y probar</b>. Haz clic en un valor para copiarlo.</p>
+    <div class="fields">
+      <div class="field"><label>IP del PC</label><div class="ips big" id="ips">…</div></div>
+      <div class="field"><label>Puerto</label><div class="big"><span class="copyable" id="port">…</span></div></div>
+      <div class="field">
+        <label>Código de emparejamiento</label>
+        <div class="code">
+          <div class="chars copyable" id="code"></div>
+          <div class="actions">
+            <button class="iconbtn" id="btnNewCode" title="Genera un código nuevo; la Deck tendrá que volver a introducirlo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1"/></svg>
+              Nuevo código
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="extSlot"></div>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="panel-head">
+        <h3>Juegos en este PC</h3><span class="count" id="gameCount"></span>
+        <input class="search" id="search" placeholder="Buscar juego…" autocomplete="off">
+        <button class="chip" id="btnHidden" style="display:none"></button>
+        <button class="addbtn" id="btnAddGame">＋ Añadir juego</button>
+      </div>
+      <div class="hint">Clic derecho sobre un juego para ocultarlo o para añadir a mano dónde guarda las partidas.</div>
+      <div class="games" id="games"><div class="empty">Cargando juegos…</div></div>
+    </section>
+
+    <section class="panel sticky">
+      <div class="panel-head"><h3>Actividad</h3><span class="count">en vivo</span></div>
+      <div class="feed" id="feed"><div class="empty" id="feedEmpty">Aún no hay actividad. Cuando la Deck se conecte o copie guardados, aparecerá aquí.</div></div>
+    </section>
+  </div>
+
+  <footer>
+    <span id="dbInfo">Base de datos: cargando…</span>
+    <span id="steamInfo"></span>
+    <span>Datos de ubicaciones: <a href="https://www.pcgamingwiki.com" target="_blank" rel="noopener">PCGamingWiki</a> vía <a href="https://github.com/mtkennerly/ludusavi-manifest" target="_blank" rel="noopener">ludusavi-manifest</a></span>
+  </footer>
+</div>
+
+<div class="ctx" id="ctx">
+  <div class="title" id="ctxTitle"></div>
+  <button data-act="edit"><span class="k">✎</span>Editar nombre e imagen…</button>
+  <button data-act="custom"><span class="k">＋</span>Añadir ubicación de guardado…</button>
+  <button data-act="open"><span class="k">📂</span>Abrir carpeta de guardados</button>
+  <button data-act="wiki"><span class="k">↗</span>Ver en PCGamingWiki</button>
+  <div id="ctxExt"></div>
+  <hr>
+  <button data-act="hide"><span class="k">👁</span><span id="ctxHideText">Ocultar juego</span></button>
+  <button data-act="remove" id="ctxRemove"><span class="k">🗑</span>Quitar de la lista</button>
+</div>
+
+<div class="modal-bg" id="addBg">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3>Añadir juego</h3>
+    <p>Busca por nombre entre los juegos de Steam que conoce PCGamingWiki, o escribe su <b>AppID</b> (el número de la URL de la tienda, p. ej. store.steampowered.com/app/<b>367520</b>). Útil para juegos que no tienes instalados en este PC pero cuyos guardados siguen aquí.</p>
+    <input class="input" id="addQuery" placeholder="Nombre del juego o AppID…" autocomplete="off" spellcheck="false" style="width:100%">
+    <div class="err" id="addErr"></div>
+    <div class="results" id="addResults"></div>
+    <div class="modal-foot"><button class="iconbtn" data-close="addBg">Cerrar</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="editBg">
+  <div class="modal" role="dialog" aria-modal="true" style="width:min(720px, calc(100vw - 32px))">
+    <h3 id="editTitle">Editar juego</h3>
+    <p>Cambia cómo se muestra el juego en el panel y en la lista de la Deck.</p>
+    <div class="edit-grid">
+      <div>
+        <div class="edit-preview" id="editPreview"></div>
+        <div style="margin-top:8px; display:flex; gap:12px">
+          <button class="linkbtn" id="editResetImg">Usar portada de Steam</button>
+        </div>
+      </div>
+      <div class="stack">
+        <div>
+          <label class="lbl" for="editName">Nombre</label>
+          <input class="input" id="editName" maxlength="120" style="width:100%" autocomplete="off">
+          <button class="linkbtn" id="editResetName" style="margin-top:6px">Restablecer nombre original</button>
+        </div>
+        <div>
+          <label class="lbl" for="editUrl">Imagen desde un enlace</label>
+          <input class="input" id="editUrl" placeholder="https://…/imagen.jpg" style="width:100%" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <span class="lbl">O sube una imagen (PNG, JPG, GIF, WEBP · máx. 8 MB)</span>
+          <input type="file" id="editFile" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none">
+          <button class="iconbtn" id="editPick">Elegir archivo…</button>
+          <span class="count" id="editFileName" style="margin-left:8px"></span>
+        </div>
+      </div>
+    </div>
+    <div class="err" id="editErr"></div>
+    <div class="modal-foot">
+      <button class="iconbtn" data-close="editBg">Cancelar</button>
+      <button class="primary" id="editSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3 id="mTitle">Ubicación de guardado</h3>
+    <p id="mDesc">Indica la carpeta donde este juego guarda las partidas en este PC. Se usará en los dos sentidos (PC → Deck y Deck → PC).</p>
+    <div class="row">
+      <input class="input" id="mPath" placeholder="C:\Users\…\AppData\Roaming\Estudio\Juego" autocomplete="off" spellcheck="false">
+      <button class="iconbtn" id="mBrowse">Examinar…</button>
+      <button class="primary" id="mAdd">Añadir</button>
+    </div>
+    <div class="err" id="mErr"></div>
+    <div class="loclist" id="mList"></div>
+    <div class="tokens">Debe estar dentro de tu perfil de usuario (<code>AppData</code>, <code>Documentos</code>, <code>Saved Games</code>…),
+      de <code>Steam\userdata</code> o de la carpeta del juego: son las carpetas que existen también en la Deck (dentro de Proton).
+      Puedes usar variables como <code>%APPDATA%</code>.</div>
+    <div class="modal-foot"><button class="iconbtn" id="mClose">Cerrar</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="stopped" id="stopped"><div><h2>Servidor detenido</h2><p style="color:var(--muted)">Vuelve a abrir <b>iniciar.bat</b> para usarlo de nuevo.</p></div></div>
+
+<script>
+const KEY = "__LOCAL_KEY__";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(path, method = "GET", body) {
+  const headers = { "X-Local-Key": KEY };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); toast(`${what} copiado`); } catch { toast(text); }
+}
+
+const fmtSize = (b) => b > 1 << 30 ? (b / (1 << 30)).toFixed(1) + " GB" : b > 1 << 20 ? (b / (1 << 20)).toFixed(1) + " MB" : b > 1024 ? Math.round(b / 1024) + " KB" : b + " B";
+const fmtDate = (t) => t ? new Date(t * 1000).toLocaleString("es", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+const fmtStamp = (b) => b.replace(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2}).*$/, "$3/$2/$1 $4:$5");
+function ago(sec) {
+  if (sec < 10) return "ahora mismo";
+  if (sec < 60) return `hace ${Math.round(sec)} s`;
+  if (sec < 3600) return `hace ${Math.round(sec / 60)} min`;
+  return `hace ${Math.round(sec / 3600)} h`;
+}
+
+/* ---------- Estado ---------- */
+let lastToken = null;
+async function loadStatus() {
+  try {
+    const s = await api("/local/status");
+    $("ips").innerHTML = s.ips.map((ip) => `<span class="copyable" data-copy="${esc(ip)}">${esc(ip)}</span>`).join("");
+    $("port").textContent = s.port;
+    $("port").dataset.copy = s.port;
+    if (s.token !== lastToken) {
+      lastToken = s.token;
+      $("code").innerHTML = [...s.token].map((c) => `<span>${esc(c)}</span>`).join("");
+      $("code").dataset.copy = s.token;
+    }
+    if (s.lastDeck) {
+      const sec = s.now - s.lastDeck.t;
+      $("deckDot").className = "dot " + (sec < 120 ? "on" : "idle");
+      const v = s.lastDeck.version;
+      $("deckText").textContent = `Deck ${s.lastDeck.ip} · ${ago(sec)} · ` + (v ? `plugin v${v}` : "plugin ANTIGUO: reinstala el ZIP");
+      if (!v) $("deckDot").className = "dot idle";
+    } else {
+      $("deckDot").className = "dot";
+      $("deckText").textContent = "Deck sin conectar";
+    }
+    $("srvText").textContent = `Servidor activo · ${s.host}`;
+    $("dbInfo").textContent = s.dbGames
+      ? `Base de datos: ${s.dbGames.toLocaleString("es")} juegos de Steam · actualizada ${fmtDate(s.dbDate)}`
+      : "Base de datos: descargando ubicaciones de PCGamingWiki…";
+    $("steamInfo").textContent = s.steamRoot ? `Steam: ${s.steamRoot}` : "Steam no encontrado";
+  } catch (e) {
+    if (e instanceof TypeError) showStopped();
+  }
+}
+
+/* ---------- Juegos ---------- */
+let games = [];
+const details = {};
+
+const steamCover = (appid) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`;
+const coverUrl = (g) => g.image || steamCover(g.appid);
+
+function cardHtml(g) {
+  const d = details[g.appid];
+  let stats = `<div class="skeleton" style="width:70%"></div>`;
+  let badges = "";
+  let foot = "";
+  if (g.hidden) badges += `<span class="badge hid">Oculto</span>`;
+  if (g.added) badges += `<span class="badge added">＋ Añadido</span>`;
+  if (g.shortcut) badges += `<span class="badge sc" title="Juego no-Steam añadido a Steam como acceso directo">⧉ Acceso directo</span>`;
+  if (d) {
+    if (!d.known) {
+      badges += `<span class="badge none">Sin datos en PCGamingWiki</span>`;
+      stats = `<div class="stats">PCGamingWiki no indica dónde guarda este juego. Puedes añadirlo tú.</div>`;
+    } else {
+      if (d.custom && d.custom.length) badges += `<span class="badge custom">✎ Personalizado</span>`;
+      if (d.steamCloud) badges += `<span class="badge cloud">☁ Steam Cloud</span>`;
+      if (!d.count) badges += `<span class="badge none">Sin guardados</span>`;
+      stats = `<div class="stats"><span><b>${d.count}</b> archivos</span><span><b>${fmtSize(d.size)}</b></span><span>${d.newest ? "último: " + fmtDate(d.newest) : ""}</span></div>`;
+    }
+    const nb = d.backups.length;
+    const first = d.count
+      ? `<button class="btn" data-open="${g.appid}" title="${esc((d.folders || [])[0] || "")}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Abrir carpeta</button>`
+      : `<button class="btn add" data-custom="${g.appid}">＋ Añadir ubicación</button>`;
+    foot = `<div class="gfoot">
+      ${first}
+      <button class="btn" data-toggle="${g.appid}" ${nb ? "" : "disabled"}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Copias (${nb})</button>
+    </div>`;
+  }
+  const backups = d && d.backups.length
+    ? d.backups.slice(0, 5).map((b) => `<div class="brow"><span>Recibido de la Deck · ${fmtStamp(b)}</span><span class="spacer"></span><button class="btn" data-restore="${g.appid}" data-name="${esc(b)}">Deshacer</button></div>`).join("")
+    : "";
+  return `<article class="game${g.hidden ? " is-hidden" : ""}" id="g${g.appid}" data-appid="${g.appid}">
+    <div class="cover">
+      <div class="ph">${esc(g.name.slice(0, 1))}</div>
+      <img src="${esc(coverUrl(g))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+      <div class="badges">${badges}</div>
+    </div>
+    <div class="gbody"><div class="gname">${esc(g.name)}</div>${stats}${foot}</div>
+    <div class="backups">${backups}</div>
+  </article>`;
+}
+
+let showHidden = false;
+function renderGames() {
+  const q = $("search").value.trim().toLowerCase();
+  const nHidden = games.filter((g) => g.hidden).length;
+  const list = games.filter((g) => g.name.toLowerCase().includes(q) && (showHidden || !g.hidden));
+  $("gameCount").textContent = `${games.length - nHidden} visibles` + (nHidden ? ` · ${nHidden} ocultos` : "");
+  $("btnHidden").style.display = nHidden ? "" : "none";
+  $("btnHidden").textContent = showHidden ? "Ocultar los ocultos" : `Mostrar ocultos (${nHidden})`;
+  $("btnHidden").classList.toggle("on", showHidden);
+  $("games").innerHTML = list.length ? list.map(cardHtml).join("") : `<div class="empty">No hay juegos que coincidan.</div>`;
+}
+function rerenderCard(appid) {
+  const el = $("g" + appid);
+  const g = games.find((x) => x.appid === appid);
+  if (el && g) {
+    const wasOpen = el.classList.contains("open");
+    el.outerHTML = cardHtml(g);
+    if (wasOpen) $("g" + appid).classList.add("open");
+  }
+}
+
+async function loadDetails(appid) {
+  try { details[appid] = await api(`/local/saves/${appid}`); }
+  catch (e) { details[appid] = { known: false, backups: [], error: e.message }; }
+  rerenderCard(appid);
+}
+
+async function loadGames() {
+  try {
+    games = (await api("/local/games")).games;
+  } catch (e) {
+    $("games").innerHTML = `<div class="empty">No se pudieron leer los juegos: ${esc(e.message)}</div>`;
+    return;
+  }
+  renderGames();
+  const queue = games.map((g) => g.appid);
+  const worker = async () => { while (queue.length) await loadDetails(queue.shift()); };
+  await Promise.all([worker(), worker(), worker()]);
+}
+
+/* ---------- Actividad ---------- */
+const ICONS = { send: "⇢", recv: "⇠", deck: "◉", undo: "↺", warn: "!", error: "✕", info: "i", ok: "✔" };
+let lastEvent = 0;
+let firstFeed = true;
+async function loadEvents() {
+  try {
+    const { events } = await api(`/local/events?since=${lastEvent}`);
+    if (!events.length) return;
+    $("feedEmpty")?.remove();
+    for (const e of events) {
+      lastEvent = e.id;
+      const el = document.createElement("div");
+      el.className = "ev" + (firstFeed ? "" : " new");
+      el.innerHTML = `<div class="ic ${e.kind}">${ICONS[e.kind] || "•"}</div>
+        <div><div class="msg">${esc(e.msg)}</div><div class="time">${new Date(e.t * 1000).toLocaleTimeString("es")}</div></div>`;
+      $("feed").prepend(el);
+      if (!firstFeed) setTimeout(() => el.classList.remove("new"), 2500);
+      // Tras una copia, refrescar la tarjeta del juego afectado
+      if (!firstFeed && ["recv", "send", "undo"].includes(e.kind)) {
+        const g = games.find((x) => e.msg.includes(`'${x.name}'`) || e.msg.includes(`(${x.name})`));
+        if (g) loadDetails(g.appid);
+        if (e.kind === "recv") toast("Guardados recibidos de la Deck");
+        if (e.kind === "send") toast("Guardados enviados a la Deck");
+      }
+    }
+    firstFeed = false;
+  } catch (e) {
+    if (e instanceof TypeError) showStopped();
+  }
+}
+
+function showStopped() { $("stopped").classList.add("show"); }
+
+/* ---------- Eventos de la página ---------- */
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-copy],[data-open],[data-toggle],[data-restore],[data-custom]");
+  if (!t) return;
+  if (t.dataset.custom) return openModal(t.dataset.custom);
+  if (t.dataset.copy) return copy(t.dataset.copy, t.id === "code" ? "Código" : "Valor");
+  if (t.dataset.open) {
+    try { await api(`/local/open/${t.dataset.open}`, "POST"); } catch (e) { toast(e.message); }
+  }
+  if (t.dataset.toggle) $("g" + t.dataset.toggle).classList.toggle("open");
+  if (t.dataset.restore) {
+    if (!confirm(`¿Deshacer la copia recibida el ${fmtStamp(t.dataset.name)}?\nSe restauran los archivos que había antes y se borran los que se añadieron.`)) return;
+    try {
+      const r = await api(`/local/restore/${t.dataset.restore}/${encodeURIComponent(t.dataset.name)}`, "POST");
+      toast(`Deshecho: ${r.restored} restaurados, ${r.removed} eliminados`);
+      loadDetails(t.dataset.restore);
+    } catch (e) { toast(e.message); }
+  }
+});
+$("search").addEventListener("input", renderGames);
+$("btnNewCode").addEventListener("click", async () => {
+  if (!confirm("¿Generar un código nuevo? La Deck tendrá que introducirlo otra vez.")) return;
+  try { await api("/local/new-token", "POST"); await loadStatus(); toast("Código nuevo generado"); } catch (e) { toast(e.message); }
+});
+$("btnRefreshDb").addEventListener("click", async () => {
+  toast("Actualizando ubicaciones de PCGamingWiki…");
+  try {
+    await api("/local/refresh-db", "POST");
+    await loadStatus();
+    Object.keys(details).forEach((k) => delete details[k]);
+    loadGames();
+    toast("Base de datos actualizada");
+  } catch (e) { toast(e.message); }
+});
+$("btnStop").addEventListener("click", async () => {
+  if (!confirm("¿Detener el servidor? La Deck dejará de poder conectarse.")) return;
+  try { await api("/local/shutdown", "POST"); } catch {}
+  showStopped();
+});
+
+$("btnHidden").addEventListener("click", () => { showHidden = !showHidden; renderGames(); });
+
+/* ---------- Menú de clic derecho ---------- */
+let ctxApp = null;
+function closeCtx() { $("ctx").classList.remove("show"); }
+document.addEventListener("contextmenu", (ev) => {
+  const card = ev.target.closest(".game");
+  if (!card) return;
+  ev.preventDefault();
+  ctxApp = card.dataset.appid;
+  const g = games.find((x) => x.appid === ctxApp);
+  const d = details[ctxApp];
+  $("ctxTitle").textContent = g.name;
+  $("ctxHideText").textContent = g.hidden ? "Mostrar juego" : "Ocultar juego";
+  $("ctxRemove").style.display = g.added ? "" : "none";
+  $("ctx").querySelector('[data-act="open"]').disabled = !(d && d.count);
+  $("ctxExt").innerHTML = ctxExtras.map((x, i) =>
+    `<button data-ext="${i}" ${x.enabled && !x.enabled(g, d) ? "disabled" : ""}><span class="k">${x.icon}</span>${esc(x.label)}</button>`).join("");
+  const m = $("ctx");
+  m.classList.add("show");
+  const x = Math.min(ev.clientX, innerWidth - m.offsetWidth - 8);
+  const y = Math.min(ev.clientY, innerHeight - m.offsetHeight - 8);
+  m.style.left = x + "px";
+  m.style.top = y + "px";
+});
+document.addEventListener("click", (ev) => { if (!ev.target.closest("#ctx")) closeCtx(); });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    closeCtx(); closeModal();
+    document.querySelectorAll(".modal-bg.show").forEach((m) => m.classList.remove("show"));
+  }
+});
+addEventListener("scroll", closeCtx, true);
+addEventListener("blur", closeCtx);
+
+// Extensiones opcionales: pueden añadir entradas al menú de clic derecho
+const ctxExtras = [];
+$("ctx").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-ext]");
+  if (!b || b.disabled) return;
+  const appid = ctxApp;
+  closeCtx();
+  ctxExtras[Number(b.dataset.ext)].run(appid);
+});
+
+$("ctx").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-act]");
+  if (!b || b.disabled) return;
+  const appid = ctxApp;
+  closeCtx();
+  const g = games.find((x) => x.appid === appid);
+  if (b.dataset.act === "custom") openModal(appid);
+  if (b.dataset.act === "edit") openEdit(appid);
+  if (b.dataset.act === "remove") {
+    if (!confirm(`¿Quitar «${g.name}» de la lista? Sus ubicaciones personalizadas se conservan.`)) return;
+    try { await api(`/local/game-remove/${appid}`, "POST", {}); toast(`«${g.name}» quitado`); await reloadGames(); }
+    catch (e) { toast(e.message); }
+  }
+  if (b.dataset.act === "open") {
+    try { await api(`/local/open/${appid}`, "POST"); } catch (e) { toast(e.message); }
+  }
+  if (b.dataset.act === "wiki") window.open(`https://www.pcgamingwiki.com/api/appid.php?appid=${appid}`, "_blank", "noopener");
+  if (b.dataset.act === "hide") {
+    try {
+      await api(`/local/${g.hidden ? "unhide" : "hide"}/${appid}`, "POST");
+      g.hidden = !g.hidden;
+      renderGames();
+      toast(g.hidden ? `«${g.name}» oculto (tampoco aparecerá en la Deck)` : `«${g.name}» vuelve a mostrarse`);
+    } catch (e) { toast(e.message); }
+  }
+});
+
+/* ---------- Diálogo de ubicación personalizada ---------- */
+let modalApp = null;
+function renderModalList() {
+  const d = details[modalApp] || {};
+  const custom = d.custom || [];
+  const wiki = (d.patterns || []).filter((p) => !custom.includes(p));
+  let html = "";
+  if (custom.length) {
+    html += `<h4>Añadidas por ti</h4>` + custom.map((p) =>
+      `<div class="loc"><span>${esc(p)}</span><button title="Quitar" data-rm="${esc(p)}">✕</button></div>`).join("");
+  }
+  if (wiki.length) {
+    html += `<h4>De PCGamingWiki</h4>` + wiki.map((p) => `<div class="loc"><span>${esc(p)}</span></div>`).join("");
+  }
+  $("mList").innerHTML = html;
+}
+async function openModal(appid) {
+  modalApp = appid;
+  const g = games.find((x) => x.appid === appid);
+  $("mTitle").textContent = `Ubicación de guardado · ${g ? g.name : appid}`;
+  $("mPath").value = "";
+  $("mErr").textContent = "";
+  renderModalList();
+  $("modalBg").classList.add("show");
+  setTimeout(() => $("mPath").focus(), 50);
+}
+function closeModal() { $("modalBg").classList.remove("show"); modalApp = null; }
+$("mClose").addEventListener("click", closeModal);
+$("modalBg").addEventListener("click", (ev) => { if (ev.target === $("modalBg")) closeModal(); });
+$("mBrowse").addEventListener("click", async () => {
+  $("mBrowse").disabled = true;
+  $("mErr").textContent = "";
+  try {
+    const r = await api("/local/pick-folder", "POST", { initial: $("mPath").value || null });
+    if (r.path) $("mPath").value = r.path;
+  } catch (e) { $("mErr").textContent = e.message; }
+  $("mBrowse").disabled = false;
+});
+async function addCustom() {
+  const path = $("mPath").value.trim();
+  if (!path) { $("mErr").textContent = "Escribe o elige una carpeta."; return; }
+  $("mAdd").disabled = true;
+  $("mErr").textContent = "";
+  try {
+    const appid = modalApp;
+    const r = await api(`/local/custom-add/${appid}`, "POST", { path });
+    toast(`Añadida: ${r.count} archivos (${fmtSize(r.size)})`);
+    $("mPath").value = "";
+    await loadDetails(appid);
+    renderModalList();
+  } catch (e) { $("mErr").textContent = e.message; }
+  $("mAdd").disabled = false;
+}
+$("mAdd").addEventListener("click", addCustom);
+$("mPath").addEventListener("keydown", (ev) => { if (ev.key === "Enter") addCustom(); });
+$("mList").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-rm]");
+  if (!b) return;
+  try {
+    const appid = modalApp;
+    await api(`/local/custom-remove/${appid}`, "POST", { pattern: b.dataset.rm });
+    await loadDetails(appid);
+    renderModalList();
+    toast("Ubicación quitada");
+  } catch (e) { $("mErr").textContent = e.message; }
+});
+
+/* ---------- Diálogos genéricos ---------- */
+function openBg(id) { $(id).classList.add("show"); }
+function closeBg(id) { $(id).classList.remove("show"); }
+document.addEventListener("click", (ev) => {
+  const c = ev.target.closest("[data-close]");
+  if (c) closeBg(c.dataset.close);
+  if (ev.target.classList && ev.target.classList.contains("modal-bg") && ev.target.id !== "modalBg") ev.target.classList.remove("show");
+});
+
+async function reloadGames() {
+  try { games = (await api("/local/games")).games; } catch (e) { toast(e.message); return; }
+  renderGames();
+  games.filter((g) => !details[g.appid]).forEach((g) => loadDetails(g.appid));
+}
+
+/* ---------- Añadir juego ---------- */
+let searchTimer;
+$("btnAddGame").addEventListener("click", () => {
+  $("addQuery").value = "";
+  $("addResults").innerHTML = "";
+  $("addErr").textContent = "";
+  openBg("addBg");
+  setTimeout(() => $("addQuery").focus(), 50);
+});
+$("addQuery").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(searchGames, 250);
+});
+async function searchGames() {
+  const q = $("addQuery").value.trim();
+  $("addErr").textContent = "";
+  if (q.length < 2 && !/^\d+$/.test(q)) { $("addResults").innerHTML = ""; return; }
+  try {
+    const { results } = await api(`/local/search?q=${encodeURIComponent(q)}`);
+    $("addResults").innerHTML = results.length ? results.map((r) => `
+      <button class="result" data-add="${r.appid}" data-name="${esc(r.name)}" ${r.inList ? "disabled" : ""}>
+        <img src="${steamCover(r.appid)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+        <span class="rn">${esc(r.name)}<br><span class="rm">AppID ${r.appid}</span></span>
+        ${r.inList ? `<span class="tag">Ya en la lista</span>` : r.hasSaves ? `<span class="tag ok">Ubicación conocida</span>` : `<span class="tag">Sin ubicación</span>`}
+      </button>`).join("") : `<div class="empty">Sin resultados. Prueba con el AppID.</div>`;
+  } catch (e) { $("addErr").textContent = e.message; }
+}
+$("addResults").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-add]");
+  if (!b || b.disabled) return;
+  try {
+    const r = await api("/local/game-add", "POST", { appid: b.dataset.add });
+    closeBg("addBg");
+    toast(`«${b.dataset.name}» añadido`);
+    await reloadGames();
+    const el = $("g" + r.appid);
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); openEdit(r.appid); }
+  } catch (e) { $("addErr").textContent = e.message; }
+});
+
+/* ---------- Editar nombre e imagen ---------- */
+let editApp = null;
+let editFile = null;
+function setPreview(src, name) {
+  $("editPreview").innerHTML = src
+    ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='${esc((name || "?").slice(0, 1))}'">`
+    : esc((name || "?").slice(0, 1));
+}
+function openEdit(appid) {
+  const g = games.find((x) => x.appid === appid);
+  if (!g) return;
+  editApp = appid;
+  editFile = null;
+  $("editTitle").textContent = `Editar · ${g.name}`;
+  $("editName").value = g.name;
+  $("editUrl").value = g.image && !g.image.startsWith("/local/") ? g.image : "";
+  $("editFileName").textContent = g.image && g.image.startsWith("/local/") ? "Imagen subida" : "";
+  $("editErr").textContent = "";
+  $("editFile").value = "";
+  $("editResetName").style.display = g.customName ? "" : "none";
+  setPreview(coverUrl(g), g.name);
+  openBg("editBg");
+  setTimeout(() => $("editName").focus(), 50);
+}
+$("editPick").addEventListener("click", () => $("editFile").click());
+$("editFile").addEventListener("change", () => {
+  const f = $("editFile").files[0];
+  if (!f) return;
+  if (f.size > 8 << 20) { $("editErr").textContent = "La imagen debe ocupar menos de 8 MB"; return; }
+  editFile = f;
+  $("editUrl").value = "";
+  $("editFileName").textContent = f.name;
+  setPreview(URL.createObjectURL(f), $("editName").value);
+});
+$("editUrl").addEventListener("input", () => {
+  const u = $("editUrl").value.trim();
+  if (u) { editFile = null; $("editFileName").textContent = ""; }
+  const g = games.find((x) => x.appid === editApp);
+  setPreview(u || coverUrl(g), $("editName").value);
+});
+$("editResetImg").addEventListener("click", async () => {
+  try {
+    await api(`/local/game-edit/${editApp}`, "POST", { resetImage: true });
+    editFile = null;
+    $("editUrl").value = "";
+    $("editFileName").textContent = "";
+    await reloadGames();
+    setPreview(steamCover(editApp), $("editName").value);
+    toast("Se usará la portada de Steam");
+  } catch (e) { $("editErr").textContent = e.message; }
+});
+$("editResetName").addEventListener("click", async () => {
+  try {
+    await api(`/local/game-edit/${editApp}`, "POST", { name: "" });
+    await reloadGames();
+    const g = games.find((x) => x.appid === editApp);
+    $("editName").value = g.name;
+    $("editResetName").style.display = "none";
+  } catch (e) { $("editErr").textContent = e.message; }
+});
+$("editSave").addEventListener("click", async () => {
+  const appid = editApp;
+  const g = games.find((x) => x.appid === appid);
+  const name = $("editName").value.trim();
+  const url = $("editUrl").value.trim();
+  $("editSave").disabled = true;
+  $("editErr").textContent = "";
+  try {
+    const body = {};
+    if (name && name !== g.name) body.name = name;
+    if (url && url !== g.image) body.imageUrl = url;
+    if (Object.keys(body).length) await api(`/local/game-edit/${appid}`, "POST", body);
+    if (editFile) {
+      const r = await fetch(`/local/game-image/${appid}`, {
+        method: "POST", headers: { "X-Local-Key": KEY, "Content-Type": editFile.type || "application/octet-stream" }, body: editFile,
+      });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    }
+    closeBg("editBg");
+    await reloadGames();
+    toast("Cambios guardados");
+  } catch (e) { $("editErr").textContent = e.message; }
+  $("editSave").disabled = false;
+});
+$("editName").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("editSave").click(); });
+
+loadStatus();
+loadGames();
+loadEvents();
+setInterval(loadStatus, 4000);
+setInterval(loadEvents, 1500);
+</script>
+<script src="/local/ext.js"></script>
+</body>
+</html>

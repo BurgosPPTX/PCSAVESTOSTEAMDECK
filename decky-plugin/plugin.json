@@ -1,0 +1,11 @@
+{
+  "name": "PC Saves to Deck",
+  "author": "Sebas",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["saves", "proton", "pcgamingwiki"],
+    "description": "Transfiere los guardados de tus juegos de Steam desde tu PC con Windows a la Steam Deck, localizandolos con PCGamingWiki.",
+    "image": ""
+  }
+}
