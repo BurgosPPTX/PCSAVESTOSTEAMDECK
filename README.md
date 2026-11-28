@@ -1,5 +1,15 @@
 # PC Saves to Deck
 
+> [!WARNING]
+> **Proyecto "vibecodeado".** Prácticamente todo el código lo escribió una IA (Claude) a partir de
+> instrucciones en lenguaje natural, con revisión humana limitada. Se probó sobre todo con un PC
+> y una Steam Deck *simulados*, no a fondo en hardware real.
+>
+> Puede tener errores que afecten a tus partidas. Antes de usarlo, **haz copia de seguridad de tus
+> guardados**. El plugin y el servidor guardan una copia antes de sobrescribir y permiten
+> deshacer, pero no confíes solo en eso. Úsalo bajo tu propia responsabilidad (ver la
+> [licencia](LICENSE)).
+
 Plugin de [Decky Loader](https://decky.xyz) para copiar los guardados de un juego de Steam
 entre tu **PC con Windows** y la **Steam Deck / SteamOS**, en los dos sentidos: **PC → Deck** y
 **Deck → PC**. Las ubicaciones de los guardados salen de **PCGamingWiki**.
